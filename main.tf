@@ -1,4 +1,3 @@
-
 module "vpc" {
   source = "./modules/vpc"
 
@@ -15,57 +14,60 @@ module "vpc" {
   public_subnet_tags  = var.networking_config.public_subnet_tags
   private_subnet_tags = var.networking_config.private_subnet_tags
 }
+module "web_instance_sg" {
+  source = "./modules/security_groups"
 
+  name          = var.web_config.web_sg_name
+  vpc_id        = module.vpc.vpc_id
+  ingress_rules = var.web_config.web_instance_ingress_rules
+  egress_rules  = var.web_config.web_instance_egress_rules
+  tags          = var.web_config.web_sg_tags
+
+  allowed_sg_ids = [module.alb_sg.security_group_id]
+}
+
+module "alb_sg" {
+  source = "./modules/security_groups"
+
+  name           = var.web_config.alb_sg_name
+  vpc_id         = module.vpc.vpc_id
+  ingress_rules  = var.web_config.alb_ingress_rules
+  egress_rules   = var.web_config.alb_egress_rules
+  tags           = var.web_config.alb_sg_tags
+  allowed_sg_ids = []
+}
 
 module "wordpress" {
   source = "./modules/ec2_wordpress"
 
-  sg_name             = var.wordpress_config.sg_name
-  vpc_id              = module.vpc.vpc_id
-  ami_id              = var.wordpress_config.ami_id
-  instance_type       = var.wordpress_config.instance_type
-  public_subnet_id    = module.vpc.public_subnet_ids[0]
-  associate_public_ip = var.wordpress_config.associate_public_ip
-  key_name            = var.wordpress_config.key_name
-
-  http_ingress_rules  = var.wordpress_config.http_ingress_rules
-  ssh_ingress_rules   = var.wordpress_config.ssh_ingress_rules
-  egress_rules        = var.wordpress_config.egress_rules
-
-  db_name       = var.db_config.name
-  db_user       = var.db_config.user
-  db_password   = var.db_config.password
-  db_private_ip = module.db.db_private_ip
-}
-
-
-module "db" {
-  source            = "./modules/db"
-
-  ami_id            = var.db_config.ami_id
-  instance_type     = var.db_config.instance_type
-  private_subnet_id = module.vpc.private_subnet_ids[0]
   vpc_id            = module.vpc.vpc_id
-  wordpress_sg_id   = module.wordpress.wordpress_sg_id
+  public_subnet_ids = module.vpc.public_subnet_ids
+  ami_id            = var.web_config.ami_id
+  instance_type     = var.web_config.instance_type
+  key_name          = var.web_config.key_name
 
-  db_name           = var.db_config.name
-  db_user           = var.db_config.user
-  db_password       = var.db_config.password
-  db_ingress_rules = [
-    {
-      from_port       = 3306
-      to_port         = 3306
-      protocol        = "tcp"
-      security_groups = [module.wordpress.wordpress_sg_id]  
-    },
-    {
-      from_port       = 22
-      to_port         = 22
-      protocol        = "tcp"
-      security_groups = [module.wordpress.wordpress_sg_id] 
-    }
-  ]
-  db_egress_rules   = var.db_config.egress_rules
+  min_size         = var.asg_min_size
+  max_size         = var.asg_max_size
+  desired_capacity = var.asg_desired_capacity
+
+  web_sg_name                 = var.web_config.web_sg_name
+  alb_sg_name                 = var.web_config.alb_sg_name
+  alb_name                    = var.web_config.alb_name
+  tg_name                     = var.web_config.tg_name
+  launch_template_name_prefix = var.web_config.launch_template_name_prefix
+  asg_name                    = var.web_config.asg_name
+  asg_instance_name           = var.web_config.asg_instance_name
+
+  web_sg_tags = var.web_config.web_sg_tags
+  alb_sg_tags = var.web_config.alb_sg_tags
+  alb_tags    = var.web_config.alb_tags
+  tg_tags     = var.web_config.tg_tags
+
+  web_instance_egress_rules = var.web_config.web_instance_egress_rules
+  alb_ingress_rules         = var.web_config.alb_ingress_rules
+  alb_egress_rules          = var.web_config.alb_egress_rules
+  web_instance_sg_id        = module.web_instance_sg.security_group_id
+  alb_sg_id                 = module.alb_sg.security_group_id
 }
 
 

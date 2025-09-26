@@ -1,29 +1,20 @@
 #!/bin/bash
-yum update -y
+# Update and install Apache
+sudo yum update -y
+sudo yum install -y httpd -y
+sudo systemctl start httpd
+sudo systemctl enable httpd
 
-# Install Apache, PHP, and MySQL client
-amazon-linux-extras enable php7.4
-yum install -y httpd php php-mysqlnd wget unzip
+# Get instance metadata
+INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id)
+AZ=$(curl -s http://169.254.169.254/latest/meta-data/placement/availability-zone)
+REGION=$(curl -s http://169.254.169.254/latest/dynamic/instance-identity/document | jq -r .region)
 
-# Start Apache
-systemctl start httpd
-systemctl enable httpd
-
-# Download and configure WordPress
-wget https://wordpress.org/latest.tar.gz
-tar -xzf latest.tar.gz
-rsync -av wordpress/* /var/www/html/
-
-# Set permissions
-chown -R apache:apache /var/www/html/
-chmod -R 755 /var/www/html/
-# Configure WordPress to use private DB
-cd /var/www/html
-cp wp-config-sample.php wp-config.php
-sed -i "s/database_name_here/${db_name}/" wp-config.php
-sed -i "s/username_here/${db_user}/" wp-config.php
-sed -i "s/password_here/${db_password}/" wp-config.php
-sed -i "s/localhost/${db_private_ip}/" wp-config.php
-
-# Restart Apache
-systemctl restart httpd
+# Create index.html with instance info
+cat <<EOF | sudo tee /var/www/html/index.html
+<h1>Welcome to the Scalable Web Application</h1>
+<p>This page is being served by instance: <b>$INSTANCE_ID</b></p>
+<p>Availability Zone: <b>$AZ</b></p>
+<p>Region: <b>$REGION</b></p>
+<p>Reload this page to see a different instance!</p>
+EOF

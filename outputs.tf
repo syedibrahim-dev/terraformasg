@@ -1,16 +1,10 @@
-output "wordpress_public_ip" {
-  value       = module.wordpress.wordpress_public_ip
+output "alb_sg_id" {
+  description = "The security group ID of the Application Load Balancer."
+  value       = module.alb_sg.security_group_id
 }
 
-output "wordpress_url" {
-  value       = "http://${module.wordpress.wordpress_public_ip}"
-}
-
-output "vpc_id" {
-  value       = module.vpc.vpc_id
-}
-
-output "public_subnet_ids" {
-  value       = module.vpc.public_subnet_ids
+output "web_instance_sg_id" {
+  description = "The security group ID for the web instances."
+  value       = module.web_instance_sg.security_group_id
 }
 
